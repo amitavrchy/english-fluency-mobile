@@ -45,32 +45,40 @@ class StoriesScreen extends ConsumerWidget {
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
                     child: Card(
-                      child: ExpansionTile(
-                        shape: const Border(),
-                        title: Text(shelf.bnTitle, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
-                        subtitle: Text('${shelf.title}. ${shelf.level}, ${shelf.theme}, ${shelf.wordCount} words'),
-                        children: [
-                          for (final id in shelf.storyIds)
-                            if (allStories.where((s) => s.id == id).firstOrNull case final Story story)
-                              ListTile(
-                                leading: CircleAvatar(
-                                  radius: 14,
-                                  backgroundColor: learner.finishedStories.containsKey(story.id)
-                                      ? BoloColors.leaf
-                                      : Theme.of(context).colorScheme.outlineVariant,
-                                  child: learner.finishedStories.containsKey(story.id)
-                                      ? const Icon(Icons.check, size: 16, color: Colors.white)
-                                      : Text(
-                                          '${story.series?.chapter ?? ''}',
-                                          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: BoloColors.ink),
-                                        ),
-                                ),
-                                title: Text(story.bnTitle),
-                                subtitle: Text(story.title),
-                                onTap: () => context.push('/stories/${story.id}'),
-                              ),
-                        ],
-                      ),
+                      child: shelf.locked
+                          ? ListTile(
+                              title: Text(shelf.bnTitle),
+                              subtitle: Text(shelf.title),
+                              trailing: const Icon(Icons.lock_outline),
+                              onTap: () => showProUnlockSheet(context),
+                            )
+                          : ExpansionTile(
+                              shape: const Border(),
+                              title: Text(shelf.bnTitle, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
+                              subtitle: Text('${shelf.title}. ${shelf.level}, ${shelf.theme}, ${shelf.wordCount} words'),
+                              children: [
+                                for (final id in shelf.storyIds)
+                                  if (allStories.where((s) => s.id == id).firstOrNull case final Story story)
+                                    ListTile(
+                                      leading: CircleAvatar(
+                                        radius: 14,
+                                        backgroundColor: learner.finishedStories.containsKey(story.id)
+                                            ? BoloColors.leaf
+                                            : Theme.of(context).colorScheme.outlineVariant,
+                                        child: learner.finishedStories.containsKey(story.id)
+                                            ? const Icon(Icons.check, size: 16, color: Colors.white)
+                                            : Text(
+                                                '${story.series?.chapter ?? ''}',
+                                                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: BoloColors.ink),
+                                              ),
+                                      ),
+                                      title: Text(story.bnTitle),
+                                      subtitle: Text(story.title),
+                                      trailing: story.locked ? const Icon(Icons.lock_outline) : null,
+                                      onTap: () => story.locked ? showProUnlockSheet(context) : context.push('/stories/${story.id}'),
+                                    ),
+                              ],
+                            ),
                     ),
                   ),
                 if (everyday.isNotEmpty) const SectionHeader('Everyday stories'),
@@ -82,10 +90,12 @@ class StoriesScreen extends ConsumerWidget {
                         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                         title: Text(story.bnTitle, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
                         subtitle: Text('${story.level}, ${story.minutes} min. ${story.blurb}'),
-                        trailing: learner.finishedStories.containsKey(story.id)
+                        trailing: story.locked
+                            ? const Icon(Icons.lock_outline)
+                            : learner.finishedStories.containsKey(story.id)
                             ? const Icon(Icons.check_circle, color: BoloColors.leaf)
                             : null,
-                        onTap: () => context.push('/stories/${story.id}'),
+                        onTap: () => story.locked ? showProUnlockSheet(context) : context.push('/stories/${story.id}'),
                       ),
                     ),
                   ),

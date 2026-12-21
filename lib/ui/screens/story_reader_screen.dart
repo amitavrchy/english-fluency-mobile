@@ -32,16 +32,19 @@ class _StoryReaderScreenState extends ConsumerState<StoryReaderScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final stories = ref.watch(storiesProvider);
+    final stories = ref.watch(storyDetailProvider(widget.storyId));
     final words = ref.watch(wordIndexProvider);
     return Scaffold(
       appBar: AppBar(),
       body: AsyncView(
         value: stories,
-        builder: (all) {
-          final story = all.where((s) => s.id == widget.storyId).firstOrNull;
+        builder: (story) {
           if (story == null) return const Center(child: Text('This story isn’t available.'));
-          return AsyncView(value: words, builder: (index) => _body(context, story, index));
+          if (story.locked) return const Center(child: ProUnlockCard());
+          return AsyncView(
+            value: words,
+            builder: (index) => _body(context, story, {...index, for (final word in story.storyWords) word.id: word}),
+          );
         },
       ),
     );
@@ -119,7 +122,8 @@ class _StoryReaderScreenState extends ConsumerState<StoryReaderScreen> {
   /// A short meaning check built from the story's own words.
   Future<void> _quiz(BuildContext context, Story story, List<Word> words) async {
     if (words.isEmpty) return;
-    final questions = words.take(8).toList();
+    final questions = words.where((w) => w.bnMeaning.isNotEmpty).take(8).toList();
+    if (questions.isEmpty) return;
     var score = 0;
     for (var i = 0; i < questions.length; i++) {
       final word = questions[i];

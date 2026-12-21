@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/config.dart';
 import '../../app/theme.dart';
 import '../../data/models.dart';
+import '../../data/auth.dart';
 import '../../data/providers.dart';
 import '../../services/speech.dart';
 import '../../state/learner.dart';
@@ -27,6 +28,32 @@ class MoreScreen extends ConsumerWidget {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          Card(
+            child: Column(
+              children: [
+                ListTile(
+                  leading: const Icon(Icons.account_circle_outlined),
+                  title: Text(ref.watch(authProvider).value?.user?.name ?? 'Account'),
+                  subtitle: Text(ref.watch(authProvider).value?.user?.isProActive == true ? 'Pro active' : 'Free membership'),
+                ),
+                ListTile(
+                  title: const Text('Upgrade to Pro'),
+                  trailing: const Icon(Icons.arrow_forward),
+                  onTap: () => context.push('/upgrade'),
+                ),
+                ListTile(
+                  title: Text(ref.watch(authProvider).value?.token == null ? 'Sign in' : 'Sign out'),
+                  onTap: () {
+                    if (ref.read(authProvider).value?.token == null) {
+                      context.push('/login');
+                    } else {
+                      ref.read(authProvider.notifier).logout();
+                    }
+                  },
+                ),
+              ],
+            ),
+          ),
           Card(
             child: Padding(
               padding: const EdgeInsets.all(16),
@@ -107,13 +134,15 @@ class GrammarScreen extends ConsumerWidget {
                       leading: LevelBadge(lesson.level),
                       title: Text(lesson.title, style: const TextStyle(fontWeight: FontWeight.w700)),
                       subtitle: Text(lesson.bnTitle),
-                      trailing: scores[lesson.slug] == null
+                      trailing: lesson.locked
+                          ? const Icon(Icons.lock_outline)
+                          : scores[lesson.slug] == null
                           ? null
                           : Text(
                               '${scores[lesson.slug]}/${lesson.quiz.length}',
                               style: const TextStyle(color: BoloColors.leaf, fontWeight: FontWeight.w700),
                             ),
-                      onTap: () => context.push('/grammar/${lesson.slug}'),
+                      onTap: () => lesson.locked ? showProUnlockSheet(context) : context.push('/grammar/${lesson.slug}'),
                     );
                   },
                 ),
@@ -142,10 +171,10 @@ class _LessonScreenState extends ConsumerState<LessonScreen> {
     return Scaffold(
       appBar: AppBar(),
       body: AsyncView(
-        value: ref.watch(grammarLessonsProvider),
-        builder: (lessons) {
-          final lesson = lessons.where((l) => l.slug == widget.slug).firstOrNull;
+        value: ref.watch(grammarDetailProvider(widget.slug)),
+        builder: (lesson) {
           if (lesson == null) return const Center(child: Text('This lesson isn’t ready yet.'));
+          if (lesson.locked) return const Center(child: ProUnlockCard());
           return _body(context, lesson);
         },
       ),
@@ -267,6 +296,15 @@ class FixesScreen extends ConsumerWidget {
                   separatorBuilder: (_, _) => const SizedBox(height: 8),
                   itemBuilder: (context, i) {
                     final fix = shown[i];
+                    if (fix.locked) {
+                      return Card(
+                        child: ListTile(
+                          title: Text(fix.wrong),
+                          trailing: const Icon(Icons.lock_outline),
+                          onTap: () => showProUnlockSheet(context),
+                        ),
+                      );
+                    }
                     return Card(
                       child: Padding(
                         padding: const EdgeInsets.all(16),
@@ -328,6 +366,17 @@ class _SoundsScreenState extends ConsumerState<SoundsScreen> {
         builder: (pairs) {
           if (pairs.isEmpty) return const SizedBox();
           final pair = pairs[_round % pairs.length];
+          if (pair.locked) {
+            return Center(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const ProUnlockCard(),
+                  TextButton(onPressed: () => setState(() => _round++), child: const Text('Next')),
+                ],
+              ),
+            );
+          }
           final target = (_round * 7 % 3 == 0) ? pair.a : pair.b;
           return Padding(
             padding: const EdgeInsets.all(24),
