@@ -1,5 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../data/api.dart';
 
 import '../../app/theme.dart';
 import '../../data/models.dart';
@@ -21,24 +24,29 @@ class AsyncView<T> extends StatelessWidget {
       loading: () => const Center(
         child: Padding(padding: EdgeInsets.all(32), child: CircularProgressIndicator()),
       ),
-      error: (error, _) => Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text('Couldn’t load this.', style: Theme.of(context).textTheme.titleMedium),
-              const SizedBox(height: 4),
-              Text(
-                '$error',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
+      error: (error, _) => error is ProRequiredException
+          ? const Center(child: ProUnlockCard())
+          : Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text('Couldn’t load this.', style: Theme.of(context).textTheme.titleMedium),
+                    const SizedBox(height: 4),
+                    Text(
+                      '$error',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(color: Theme.of(context).colorScheme.onSurfaceVariant),
+                    ),
+                    if (onRetry != null) ...[
+                      const SizedBox(height: 12),
+                      OutlinedButton(onPressed: onRetry, child: const Text('Try again')),
+                    ],
+                  ],
+                ),
               ),
-              if (onRetry != null) ...[const SizedBox(height: 12), OutlinedButton(onPressed: onRetry, child: const Text('Try again'))],
-            ],
-          ),
-        ),
-      ),
+            ),
     );
   }
 }
@@ -109,6 +117,7 @@ class ListenButton extends ConsumerWidget {
 
 /// Bottom sheet with a word's meaning, example and listen button.
 Future<void> showWordSheet(BuildContext context, WidgetRef ref, Word word) {
+  if (word.locked) return showProUnlockSheet(context);
   ref.read(speechProvider).say(word.lemma);
   return showModalBottomSheet<void>(
     context: context,
@@ -160,3 +169,29 @@ class SectionHeader extends StatelessWidget {
     ),
   );
 }
+
+class ProUnlockCard extends StatelessWidget {
+  const ProUnlockCard({super.key});
+  @override
+  Widget build(BuildContext context) => Card(
+    child: Padding(
+      padding: const EdgeInsets.all(20),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.lock_outline),
+          const Text('Unlock all lessons with Bolo Pro'),
+          const Text('৳100 / month via bKash'),
+          const SizedBox(height: 12),
+          FilledButton(onPressed: () => context.push('/upgrade'), child: const Text('Upgrade to Pro')),
+        ],
+      ),
+    ),
+  );
+}
+
+Future<void> showProUnlockSheet(BuildContext context) => showModalBottomSheet<void>(
+  context: context,
+  showDragHandle: true,
+  builder: (context) => const Padding(padding: EdgeInsets.all(16), child: ProUnlockCard()),
+);

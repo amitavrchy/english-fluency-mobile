@@ -70,11 +70,19 @@ class PhraseCard extends StatefulWidget {
 }
 
 class _PhraseCardState extends State<PhraseCard> {
-  late String _register = widget.phrase.variants.any((v) => v.register == 'polite') ? 'polite' : widget.phrase.variants.first.register;
+  late String _register = widget.phrase.variants.any((v) => v.register == 'polite')
+      ? 'polite'
+      : (widget.phrase.variants.firstOrNull?.register ?? '');
 
   @override
   Widget build(BuildContext context) {
     final phrase = widget.phrase;
+    if (phrase.locked) {
+      return Card(
+        child: ListTile(title: Text(phrase.bn), trailing: const Icon(Icons.lock_outline), onTap: () => showProUnlockSheet(context)),
+      );
+    }
+    if (phrase.variants.isEmpty) return Card(child: ListTile(title: Text(phrase.bn)));
     final variant = phrase.variants.firstWhere((v) => v.register == _register, orElse: () => phrase.variants.first);
     final soft = Theme.of(context).colorScheme.onSurfaceVariant;
     return Card(
@@ -96,7 +104,10 @@ class _PhraseCardState extends State<PhraseCard> {
               showSelectedIcon: false,
               segments: [
                 for (final v in phrase.variants)
-                  ButtonSegment(value: v.register, label: Text(v.register[0].toUpperCase() + v.register.substring(1))),
+                  ButtonSegment(
+                    value: v.register,
+                    label: Text(v.register.isEmpty ? 'Other' : v.register[0].toUpperCase() + v.register.substring(1)),
+                  ),
               ],
               selected: {_register},
               onSelectionChanged: (selection) => setState(() => _register = selection.first),

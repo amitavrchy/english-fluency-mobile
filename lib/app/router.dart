@@ -1,6 +1,7 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../ui/screens/account_screens.dart';
 import '../ui/screens/missions_screen.dart';
 import '../ui/screens/more_screens.dart';
 import '../ui/screens/rehearse_screen.dart';
@@ -20,6 +21,15 @@ const _tabs = [
 
 GoRouter buildRouter() => GoRouter(
   routes: [
+    GoRoute(
+      path: '/login',
+      builder: (_, state) => AuthScreen(signup: false, next: state.uri.queryParameters['next']),
+    ),
+    GoRoute(
+      path: '/signup',
+      builder: (_, state) => AuthScreen(signup: true, next: state.uri.queryParameters['next']),
+    ),
+    GoRoute(path: '/upgrade', builder: (_, _) => const UpgradeScreen()),
     StatefulShellRoute.indexedStack(
       builder: (context, state, shell) => _Shell(shell: shell),
       branches: [

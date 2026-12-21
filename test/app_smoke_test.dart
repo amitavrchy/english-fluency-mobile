@@ -1,4 +1,6 @@
 import 'package:english_fluency_mobile/main.dart';
+import 'package:english_fluency_mobile/data/providers.dart';
+import 'package:english_fluency_mobile/data/content_repository.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -12,7 +14,9 @@ void main() {
   });
 
   testWidgets('opens on Today and moves between tabs', (tester) async {
-    await tester.pumpWidget(const ProviderScope(child: BoloApp()));
+    await tester.pumpWidget(
+      ProviderScope(overrides: [contentRepositoryProvider.overrideWithValue(AssetContentRepository())], child: const BoloApp()),
+    );
     await _settle(tester);
     expect(find.text('Choose my moment'), findsOneWidget);
 

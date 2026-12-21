@@ -43,8 +43,12 @@ class MissionsScreen extends ConsumerWidget {
                 title: Text(mission.bnTitle, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 18)),
                 subtitle: Text('${mission.title}\n${mission.forWhom}'),
                 isThreeLine: true,
-                trailing: current == mission.id ? const Icon(Icons.check_circle) : Text('${mission.steps.length} steps'),
-                onTap: () => _pick(context, ref, mission),
+                trailing: mission.locked
+                    ? const Icon(Icons.lock_outline)
+                    : current == mission.id
+                    ? const Icon(Icons.check_circle)
+                    : Text('${mission.steps.length} steps'),
+                onTap: () => mission.locked ? showProUnlockSheet(context) : _pick(context, ref, mission),
               ),
             );
           },

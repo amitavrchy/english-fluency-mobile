@@ -40,8 +40,10 @@ class RehearseScreen extends ConsumerWidget {
                         leading: const CircleAvatar(child: Icon(Icons.call)),
                         title: Text('${call.partnerName}, ${call.partnerRole}', style: const TextStyle(fontWeight: FontWeight.w700)),
                         subtitle: Text('${call.level}. ${call.title} (${call.bnTitle}), about ${call.minutes} min'),
-                        trailing: Text(done[call.id] == null ? 'Not tried' : 'Done ${done[call.id]}×'),
-                        onTap: () => context.push('/rehearse/${call.id}'),
+                        trailing: call.locked
+                            ? const Icon(Icons.lock_outline)
+                            : Text(done[call.id] == null ? 'Not tried' : 'Done ${done[call.id]}×'),
+                        onTap: () => call.locked ? showProUnlockSheet(context) : context.push('/rehearse/${call.id}'),
                       ),
                     );
                   },
@@ -112,10 +114,10 @@ class _CallScreenState extends ConsumerState<CallScreen> {
       backgroundColor: BoloColors.ink,
       appBar: AppBar(backgroundColor: BoloColors.ink, foregroundColor: BoloColors.paper),
       body: AsyncView(
-        value: ref.watch(rehearsalsProvider),
-        builder: (calls) {
-          final call = calls.where((c) => c.id == widget.callId).firstOrNull;
+        value: ref.watch(rehearsalDetailProvider(widget.callId)),
+        builder: (call) {
           if (call == null) return const Center(child: Text('This call isn’t available.'));
+          if (call.locked) return const Center(child: ProUnlockCard());
           return DefaultTextStyle.merge(
             style: const TextStyle(color: BoloColors.paper),
             child: _body(context, call),

@@ -6,7 +6,14 @@ const cefrLevels = ['A1', 'A2', 'B1', 'B2', 'C1', 'C2'];
 
 String _s(Object? value) => value is String ? value : '';
 List<String> _strings(Object? value) => value is List ? value.whereType<String>().toList() : const [];
-List<Json> _maps(Object? value) => value is List ? value.whereType<Map>().map((m) => m.cast<String, dynamic>()).toList() : const [];
+List<Json> _maps(Object? value) => value is List
+    ? value
+          .whereType<Map>()
+          .map(
+            (m) => Map<String, dynamic>.fromEntries(m.entries.where((e) => e.key is String).map((e) => MapEntry(e.key as String, e.value))),
+          )
+          .toList()
+    : const [];
 
 class Word {
   Word({
@@ -21,20 +28,26 @@ class Word {
     this.exampleBn,
     this.contextBn,
     this.contextStoryId,
+    this.locked = false,
   });
 
   factory Word.fromJson(Json json) {
     final meanings = _maps(json['meanings']);
     final examples = _maps(json['examples']);
-    final context = json['context'] is Map ? (json['context'] as Map).cast<String, dynamic>() : null;
+    final context = json['context'] is Map
+        ? Map<String, dynamic>.fromEntries(
+            (json['context'] as Map).entries.where((e) => e.key is String).map((e) => MapEntry(e.key as String, e.value)),
+          )
+        : null;
     return Word(
+      locked: json['locked'] == true,
       id: _s(json['id']),
       lemma: _s(json['lemma']),
       partOfSpeech: _s(json['partOfSpeech']),
       level: _s(json['level']),
       bnMeaning: meanings.isEmpty ? '' : _s(meanings.first['bnMeaning']),
       enDefinition: meanings.isEmpty ? '' : _s(meanings.first['enDefinition']),
-      ipa: json['ipa'] as String?,
+      ipa: json['ipa'] is String ? json['ipa'] as String : null,
       example: examples.isEmpty ? null : _s(examples.first['en']),
       exampleBn: examples.isEmpty ? null : _s(examples.first['bn']),
       contextBn: context == null ? null : _s(context['bn']),
@@ -42,6 +55,7 @@ class Word {
     );
   }
 
+  final bool locked;
   final String id;
   final String lemma;
   final String partOfSpeech;
@@ -74,30 +88,39 @@ class Story {
     required this.paragraphs,
     this.missionId,
     this.series,
+    this.storyWords = const [],
+    this.locked = false,
   });
 
   factory Story.fromJson(Json json) {
-    final series = json['series'] is Map ? (json['series'] as Map).cast<String, dynamic>() : null;
+    final series = json['series'] is Map
+        ? Map<String, dynamic>.fromEntries(
+            (json['series'] as Map).entries.where((e) => e.key is String).map((e) => MapEntry(e.key as String, e.value)),
+          )
+        : null;
     return Story(
+      locked: json['locked'] == true,
       id: _s(json['id']),
       title: _s(json['title']),
       bnTitle: _s(json['bnTitle']),
       blurb: _s(json['blurb']),
       level: _s(json['level']),
-      minutes: (json['minutes'] as num?)?.toInt() ?? 5,
+      minutes: (json['minutes'] is num ? (json['minutes'] as num).toInt() : null) ?? 5,
       paragraphs: _strings(json['paragraphs']),
-      missionId: json['missionId'] as String?,
+      storyWords: _maps(json['storyWords']).map(Word.fromJson).toList(),
+      missionId: json['missionId'] is String ? json['missionId'] as String : null,
       series: series == null
           ? null
           : StorySeriesRef(
               id: _s(series['id']),
               title: _s(series['title']),
               bnTitle: _s(series['bnTitle']),
-              chapter: (series['chapter'] as num?)?.toInt() ?? 1,
+              chapter: (series['chapter'] is num ? (series['chapter'] as num).toInt() : null) ?? 1,
             ),
     );
   }
 
+  final bool locked;
   final String id;
   final String title;
   final String bnTitle;
@@ -105,6 +128,7 @@ class Story {
   final String level;
   final int minutes;
   final List<String> paragraphs;
+  final List<Word> storyWords;
   final String? missionId;
   final StorySeriesRef? series;
 }
@@ -119,9 +143,11 @@ class StorySeries {
     required this.theme,
     required this.storyIds,
     required this.wordCount,
+    this.locked = false,
   });
 
   factory StorySeries.fromJson(Json json) => StorySeries(
+    locked: json['locked'] == true,
     id: _s(json['id']),
     title: _s(json['title']),
     bnTitle: _s(json['bnTitle']),
@@ -129,9 +155,10 @@ class StorySeries {
     level: _s(json['level']),
     theme: _s(json['theme']),
     storyIds: _strings(json['storyIds']),
-    wordCount: (json['wordCount'] as num?)?.toInt() ?? 0,
+    wordCount: (json['wordCount'] is num ? (json['wordCount'] as num).toInt() : null) ?? 0,
   );
 
+  final bool locked;
   final String id;
   final String title;
   final String bnTitle;
@@ -157,7 +184,7 @@ class MissionStep {
     kind: _s(json['kind']),
     title: _s(json['title']),
     bnTitle: _s(json['bnTitle']),
-    minutes: (json['minutes'] as num?)?.toInt() ?? 3,
+    minutes: (json['minutes'] is num ? (json['minutes'] as num).toInt() : null) ?? 3,
     href: _s(json['href']),
   );
 
@@ -178,9 +205,11 @@ class Mission {
     required this.dateQuestion,
     required this.steps,
     required this.wordIds,
+    this.locked = false,
   });
 
   factory Mission.fromJson(Json json) => Mission(
+    locked: json['locked'] == true,
     id: _s(json['id']),
     title: _s(json['title']),
     bnTitle: _s(json['bnTitle']),
@@ -190,6 +219,7 @@ class Mission {
     wordIds: _strings(json['wordIds']),
   );
 
+  final bool locked;
   final String id;
   final String title;
   final String bnTitle;
@@ -215,20 +245,23 @@ class Phrase {
     required this.missionIds,
     required this.variants,
     required this.level,
+    this.locked = false,
   });
 
   factory Phrase.fromJson(Json json) => Phrase(
+    locked: json['locked'] == true,
     id: _s(json['id']),
     bn: _s(json['bn']),
     roman: _strings(json['roman']),
     situation: _s(json['situation']),
     missionIds: _strings(json['missionIds']),
     variants: _maps(json['variants'])
-        .map((v) => PhraseVariant(en: _s(v['en']), register: _s(v['register']), note: v['note'] as String?))
+        .map((v) => PhraseVariant(en: _s(v['en']), register: _s(v['register']), note: v['note'] is String ? v['note'] as String : null))
         .toList(),
     level: _s(json['level']).isEmpty ? 'B1' : _s(json['level']),
   );
 
+  final bool locked;
   final String id;
   final String bn;
   final List<String> roman;
@@ -267,26 +300,32 @@ class Rehearsal {
     required this.minutes,
     required this.lines,
     required this.level,
+    this.locked = false,
   });
 
   factory Rehearsal.fromJson(Json json) {
-    final partner = json['partner'] is Map ? (json['partner'] as Map).cast<String, dynamic>() : const <String, dynamic>{};
+    final partner = json['partner'] is Map
+        ? Map<String, dynamic>.fromEntries(
+            (json['partner'] as Map).entries.where((e) => e.key is String).map((e) => MapEntry(e.key as String, e.value)),
+          )
+        : const <String, dynamic>{};
     return Rehearsal(
+      locked: json['locked'] == true,
       id: _s(json['id']),
       missionId: _s(json['missionId']),
       title: _s(json['title']),
       bnTitle: _s(json['bnTitle']),
       partnerName: _s(partner['name']),
       partnerRole: _s(partner['role']),
-      minutes: (json['minutes'] as num?)?.toInt() ?? 5,
+      minutes: (json['minutes'] is num ? (json['minutes'] as num).toInt() : null) ?? 5,
       lines: _maps(json['lines'])
           .map(
             (l) => RehearsalLine(
               speaker: _s(l['speaker']),
               en: _s(l['en']),
-              bn: l['bn'] as String?,
+              bn: l['bn'] is String ? l['bn'] as String : null,
               hints: _strings(l['hints']),
-              seconds: (l['seconds'] as num?)?.toInt(),
+              seconds: (l['seconds'] is num ? (l['seconds'] as num).toInt() : null),
             ),
           )
           .toList(),
@@ -294,6 +333,7 @@ class Rehearsal {
     );
   }
 
+  final bool locked;
   final String id;
   final String missionId;
   final String title;
@@ -306,9 +346,18 @@ class Rehearsal {
 }
 
 class Fix {
-  Fix({required this.id, required this.wrong, required this.right, required this.bnWhy, required this.category, required this.level});
+  Fix({
+    required this.id,
+    required this.wrong,
+    required this.right,
+    required this.bnWhy,
+    required this.category,
+    required this.level,
+    this.locked = false,
+  });
 
   factory Fix.fromJson(Json json) => Fix(
+    locked: json['locked'] == true,
     id: _s(json['id']),
     wrong: _s(json['wrong']),
     right: _s(json['right']),
@@ -317,6 +366,7 @@ class Fix {
     level: _s(json['level']).isEmpty ? 'B1' : _s(json['level']),
   );
 
+  final bool locked;
   final String id;
   final String wrong;
   final String right;
@@ -343,9 +393,11 @@ class GrammarLesson {
     required this.examples,
     required this.mistakes,
     required this.quiz,
+    this.locked = false,
   });
 
   factory GrammarLesson.fromJson(Json json) => GrammarLesson(
+    locked: json['locked'] == true,
     slug: _s(json['slug']),
     title: _s(json['title']),
     bnTitle: _s(json['bnTitle']),
@@ -359,6 +411,7 @@ class GrammarLesson {
         .toList(),
   );
 
+  final bool locked;
   final String slug;
   final String title;
   final String bnTitle;
@@ -371,9 +424,18 @@ class GrammarLesson {
 }
 
 class SoundPair {
-  SoundPair({required this.id, required this.contrast, required this.a, required this.b, required this.bnTip, required this.level});
+  SoundPair({
+    required this.id,
+    required this.contrast,
+    required this.a,
+    required this.b,
+    required this.bnTip,
+    required this.level,
+    this.locked = false,
+  });
 
   factory SoundPair.fromJson(Json json) => SoundPair(
+    locked: json['locked'] == true,
     id: _s(json['id']),
     contrast: _s(json['contrast']),
     a: _s(json['a']),
@@ -382,6 +444,7 @@ class SoundPair {
     level: _s(json['level']).isEmpty ? 'A2' : _s(json['level']),
   );
 
+  final bool locked;
   final String id;
   final String contrast;
   final String a;

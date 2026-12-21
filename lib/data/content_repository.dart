@@ -6,6 +6,8 @@ import 'package:http/http.dart' as http;
 
 import '../app/config.dart';
 import 'models.dart';
+import 'api.dart';
+export 'api.dart' show ApiException, ProRequiredException;
 
 /// Where learning content comes from: the bundled assets or the backend's `/life` API.
 abstract class ContentRepository {
@@ -18,6 +20,9 @@ abstract class ContentRepository {
   Future<List<Word>> words();
   Future<List<GrammarLesson>> grammarLessons();
   Future<List<SoundPair>> soundPairs();
+  Future<Story?> storyById(String id);
+  Future<Rehearsal?> rehearsalById(String id);
+  Future<GrammarLesson?> grammarLessonBySlug(String slug);
 
   factory ContentRepository.fromConfig() => AppConfig.demoContent ? AssetContentRepository() : ApiContentRepository(AppConfig.apiUrl);
 }
@@ -52,37 +57,42 @@ class AssetContentRepository implements ContentRepository {
   Future<List<GrammarLesson>> grammarLessons() async => (await _read('grammar-lessons')).map(GrammarLesson.fromJson).toList();
   @override
   Future<List<SoundPair>> soundPairs() async => (await _read('sound-pairs')).map(SoundPair.fromJson).toList();
-}
-
-class ApiException implements Exception {
-  ApiException(this.message);
-  final String message;
   @override
-  String toString() => message;
+  Future<Story?> storyById(String id) async => (await stories()).where((s) => s.id == id).firstOrNull;
+  @override
+  Future<Rehearsal?> rehearsalById(String id) async => (await rehearsals()).where((s) => s.id == id).firstOrNull;
+  @override
+  Future<GrammarLesson?> grammarLessonBySlug(String slug) async => (await grammarLessons()).where((s) => s.slug == slug).firstOrNull;
 }
 
 class ApiContentRepository implements ContentRepository {
-  ApiContentRepository(this.baseUrl, {http.Client? client}) : _client = client ?? http.Client();
-
+  ApiContentRepository(this.baseUrl, {http.Client? client, String? token}) : _api = ApiClient(baseUrl, client: client, token: token);
   final String baseUrl;
-  final http.Client _client;
-
-  /// GET a `{ success, data }` envelope and return `data` as a list.
+  final ApiClient _api;
   Future<List<Json>> _get(String path) async {
-    final uri = Uri.parse('${baseUrl.replaceAll(RegExp(r'/$'), '')}/$path');
-    final http.Response response;
-    try {
-      response = await _client.get(uri);
-    } catch (_) {
-      throw ApiException('Cannot reach the server at $baseUrl.');
-    }
-    if (response.statusCode != 200) throw ApiException('The server answered ${response.statusCode}.');
-    final body = await compute(jsonDecode, utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
-    final data = body['data'];
-    if (body['success'] != true || data is! List) throw ApiException('Unexpected response from the server.');
-    return data.whereType<Map>().map((m) => m.cast<String, dynamic>()).toList();
+    final data = await _api.request(path);
+    if (data is! List) throw ApiException('Unexpected response from the server.');
+    return data.whereType<Map>().map((m) => Map<String, dynamic>.from(m)).toList();
   }
 
+  Future<T?> _detail<T>(String path, T Function(Json) parse) async {
+    try {
+      final data = await _api.request(path);
+      if (data is! Map) throw ApiException('Unexpected response from the server.');
+      return parse(Map<String, dynamic>.from(data));
+    } on ApiException catch (e) {
+      if (e.statusCode == 404) return null;
+      rethrow;
+    }
+  }
+
+  @override
+  Future<Story?> storyById(String id) => _detail('life/stories/${Uri.encodeComponent(id)}', Story.fromJson);
+  @override
+  Future<Rehearsal?> rehearsalById(String id) => _detail('life/rehearsals/${Uri.encodeComponent(id)}', Rehearsal.fromJson);
+  @override
+  Future<GrammarLesson?> grammarLessonBySlug(String slug) =>
+      _detail('life/grammar-lessons/${Uri.encodeComponent(slug)}', GrammarLesson.fromJson);
   @override
   Future<List<Mission>> missions() async => (await _get('life/missions')).map(Mission.fromJson).toList();
   @override
@@ -100,21 +110,27 @@ class ApiContentRepository implements ContentRepository {
   @override
   Future<List<SoundPair>> soundPairs() async => (await _get('life/sound-pairs')).map(SoundPair.fromJson).toList();
 
-  /// The API serves lessons one at a time; the list comes from the bundled export's slugs.
   @override
   Future<List<GrammarLesson>> grammarLessons() async {
-    final local = await AssetContentRepository().grammarLessons();
-    final remote = <GrammarLesson>[];
-    for (final lesson in local) {
-      try {
-        final uri = Uri.parse('${baseUrl.replaceAll(RegExp(r'/$'), '')}/life/grammar-lessons/${lesson.slug}');
-        final response = await _client.get(uri);
-        final body = jsonDecode(utf8.decode(response.bodyBytes)) as Map<String, dynamic>;
-        remote.add(GrammarLesson.fromJson((body['data'] as Map).cast<String, dynamic>()));
-      } catch (_) {
-        remote.add(lesson);
+    try {
+      final all = <GrammarLesson>[];
+      for (var page = 1; page <= 10; page++) {
+        final data = await _api.request('grammar/topics?page=$page&pageSize=100');
+        final list = data is List
+            ? data
+            : data is Map
+            ? (data['topics'] ?? data['items'])
+            : null;
+        if (list is! List || list.isEmpty) break;
+        all.addAll(list.whereType<Map>().map((m) => GrammarLesson.fromJson(Map<String, dynamic>.from(m))));
+        if (list.length < 100) break;
       }
-    }
-    return remote;
+      if (all.isNotEmpty) return all;
+    } catch (_) {}
+    final local = await AssetContentRepository().grammarLessons();
+    return [
+      for (final lesson in local)
+        GrammarLesson.fromJson({'slug': lesson.slug, 'title': lesson.title, 'bnTitle': lesson.bnTitle, 'level': lesson.level}),
+    ];
   }
 }

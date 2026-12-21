@@ -75,11 +75,13 @@ class _WordsScreenState extends ConsumerState<WordsScreen> {
                       title: Text(word.lemma, style: phraseStyle(context, size: 19).copyWith(fontWeight: FontWeight.w700)),
                       subtitle: Text('${word.level}, ${word.bnMeaning}'),
                       onTap: () => showWordSheet(context, ref, word),
-                      trailing: IconButton(
-                        tooltip: isSaved ? 'Remove from saved' : 'Save',
-                        onPressed: () => ref.read(learnerProvider.notifier).toggleWord(word.id),
-                        icon: Icon(isSaved ? Icons.bookmark : Icons.bookmark_border),
-                      ),
+                      trailing: word.locked
+                          ? const Icon(Icons.lock_outline)
+                          : IconButton(
+                              tooltip: isSaved ? 'Remove from saved' : 'Save',
+                              onPressed: () => ref.read(learnerProvider.notifier).toggleWord(word.id),
+                              icon: Icon(isSaved ? Icons.bookmark : Icons.bookmark_border),
+                            ),
                     );
                   },
                 ),

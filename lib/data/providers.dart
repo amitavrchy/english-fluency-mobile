@@ -1,9 +1,15 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'content_repository.dart';
+import 'auth.dart';
+import '../app/config.dart';
 import 'models.dart';
 
-final contentRepositoryProvider = Provider<ContentRepository>((ref) => ContentRepository.fromConfig());
+final contentRepositoryProvider = Provider<ContentRepository>(
+  (ref) => AppConfig.demoContent
+      ? AssetContentRepository()
+      : ApiContentRepository(AppConfig.apiUrl, token: ref.watch(authProvider).value?.token),
+);
 
 final missionsProvider = FutureProvider<List<Mission>>((ref) => ref.watch(contentRepositoryProvider).missions());
 final phrasesProvider = FutureProvider<List<Phrase>>((ref) => ref.watch(contentRepositoryProvider).phrases());
@@ -30,3 +36,11 @@ class LevelFilter extends Notifier<String?> {
 }
 
 final levelFilterProvider = NotifierProvider<LevelFilter, String?>(LevelFilter.new);
+
+final storyDetailProvider = FutureProvider.family<Story?, String>((ref, id) => ref.watch(contentRepositoryProvider).storyById(id));
+final rehearsalDetailProvider = FutureProvider.family<Rehearsal?, String>(
+  (ref, id) => ref.watch(contentRepositoryProvider).rehearsalById(id),
+);
+final grammarDetailProvider = FutureProvider.family<GrammarLesson?, String>(
+  (ref, slug) => ref.watch(contentRepositoryProvider).grammarLessonBySlug(slug),
+);
